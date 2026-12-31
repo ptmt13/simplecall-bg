@@ -11,4 +11,4 @@ RUN python -c "from rembg import new_session; new_session('u2netp')"
 
 COPY app.py .
 EXPOSE 8000
-CMD ["gunicorn", "-w", "1", "--threads", "2", "--timeout", "120", "-b", "0.0.0.0:8000", "app:app"]
+CMD ["sh", "-c", "gunicorn -w 1 --threads 1 --timeout 120 -b 0.0.0.0:${PORT:-10000} app:app"]
