@@ -1,14 +1,10 @@
 FROM python:3.11-slim
 
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
-
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Tải sẵn model u2netp lúc build để chạy nhanh và không phải tải lại khi container khởi động
-RUN python -c "from rembg import new_session; new_session('u2netp')"
+RUN python -c "import urllib.request; urllib.request.urlretrieve('https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx', '/app/u2netp.onnx')"
 
 COPY app.py .
-EXPOSE 8000
 CMD ["sh", "-c", "gunicorn -w 1 --threads 1 --timeout 120 -b 0.0.0.0:${PORT:-10000} app:app"]
