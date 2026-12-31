@@ -1,10 +1,16 @@
 import io
 from flask import Flask, request, send_file, jsonify
 from PIL import Image
-from rembg import remove, new_session
 
 app = Flask(__name__)
-session = new_session("u2netp")
+_session = None
+
+def get_session():
+    global _session
+    if _session is None:
+        from rembg import new_session
+        _session = new_session("u2netp")
+    return _session
 
 @app.route("/", methods=["GET"])
 def health():
@@ -18,10 +24,10 @@ def remove_bg():
     if not raw:
         return jsonify({"error": "No image data"}), 400
     try:
+        from rembg import remove
         img = Image.open(io.BytesIO(raw)).convert("RGBA")
-        # Giới hạn 512px để tiết kiệm RAM trên Render Free & trả kết quả nhanh (~1-2s)
         img.thumbnail((512, 512), Image.LANCZOS)
-        out = remove(img, session=session)
+        out = remove(img, session=get_session())
         buf = io.BytesIO()
         out.save(buf, format="PNG")
         buf.seek(0)
