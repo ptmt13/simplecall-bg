@@ -7,18 +7,16 @@ from PIL import Image
 app = Flask(__name__)
 
 _opts = ort.SessionOptions()
-_opts.intra_op_num_threads = 1
-_opts.inter_op_num_threads = 1
-_session = ort.InferenceSession("/app/silueta.onnx", _opts, providers=["CPUExecutionProvider"])
+_opts.intra_op_num_threads = 2
+_session = ort.InferenceSession("/app/isnet-general-use.onnx", _opts, providers=["CPUExecutionProvider"])
 _input_name = _session.get_inputs()[0].name
 
-def remove_bg_silueta(img: Image.Image) -> Image.Image:
+def remove_bg_isnet(img: Image.Image) -> Image.Image:
     orig_w, orig_h = img.size
-    resized = img.convert("RGB").resize((320, 320), Image.BILINEAR)
+    # Tiền xử lý chuẩn cho isnet-general-use (1024x1024)
+    resized = img.convert("RGB").resize((1024, 1024), Image.BILINEAR)
     arr = np.asarray(resized, dtype=np.float32) / 255.0
-    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-    arr = (arr - mean) / std
+    arr = arr - 0.5  # mean=0.5, std=1.0
     inp = np.transpose(arr, (2, 0, 1))[np.newaxis, ...]
 
     pred = _session.run(None, {_input_name: inp})[0][0, 0]
@@ -33,7 +31,7 @@ def remove_bg_silueta(img: Image.Image) -> Image.Image:
 
 @app.route("/", methods=["GET"])
 def health():
-    return jsonify({"status": "ok", "model": "silueta"})
+    return jsonify({"status": "ok", "model": "isnet-general-use"})
 
 @app.route("/remove-bg", methods=["POST"])
 def remove_bg():
@@ -45,7 +43,7 @@ def remove_bg():
     try:
         img = Image.open(io.BytesIO(raw)).convert("RGBA")
         img.thumbnail((512, 512), Image.LANCZOS)
-        out = remove_bg_silueta(img)
+        out = remove_bg_isnet(img)
         buf = io.BytesIO()
         out.save(buf, format="PNG")
         buf.seek(0)
